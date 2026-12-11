@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CodexSubagentHandoffResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "summary",
+    "changed_files",
+    "key_outputs",
+    "acceptance_verification",
+    "experiment",
+    "next_action"
+  ],
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "experiment_started",
+        "blocked",
+        "failed"
+      ],
+      "description": "completed: task finished and verified against acceptance criteria; experiment_started: long-running experiment validated, launched detached, and handed off with ETA; blocked: concrete external blocker prevents progress; failed: execution failed and could not be resolved autonomously."
+    },
+    "summary": {
+      "type": "string",
+      "description": "Concise technical summary of what was implemented/executed, key results, or experiment launch details."
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of created or modified file paths (empty array if none)."
+    },
+    "key_outputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Key metrics, benchmark numbers, generated artifact paths, or commit hashes."
+    },
+    "acceptance_verification": {
+      "type": "array",
+      "description": "Verification status and concrete command/output evidence for every acceptance criterion in the task spec.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion",
+          "status",
+          "evidence"
+        ],
+        "properties": {
+          "criterion": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "deferred_until_experiment_finishes",
+              "not_run"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "description": "Exact verification command executed and observed output or metric."
+          }
+        }
+      }
+    },
+    "experiment": {
+      "description": "Populated when outcome is experiment_started; null otherwise.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "run_dir",
+            "manifest_path",
+            "pid",
+            "log_path",
+            "started_at",
+            "estimated_remaining_seconds",
+            "estimated_finish_at",
+            "eta_basis",
+            "startup_verification",
+            "check_command",
+            "post_completion_acceptance"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Short identifier for the running experiment."
+            },
+            "run_dir": {
+              "type": "string",
+              "description": "Absolute path to the detached run directory holding manifest.json and logs."
+            },
+            "manifest_path": {
+              "type": "string",
+              "description": "Absolute path to manifest.json created by launch_detached.py."
+            },
+            "pid": {
+              "type": "integer",
+              "description": "OS process ID of the detached experiment."
+            },
+            "log_path": {
+              "type": "string",
+              "description": "Absolute path to the live stdout/stderr log file."
+            },
+            "started_at": {
+              "type": "string",
+              "description": "ISO-8601 start timestamp with timezone offset."
+            },
+            "estimated_remaining_seconds": {
+              "type": "integer",
+              "description": "Estimated seconds remaining from handoff time until the experiment finishes."
+            },
+            "estimated_finish_at": {
+              "type": "string",
+              "description": "ISO-8601 estimated completion timestamp with timezone offset."
+            },
+            "eta_basis": {
+              "type": "string",
+              "description": "Concrete calculation behind the ETA (e.g. measured step throughput over warmup steps x total steps + evaluation overhead)."
+            },
+            "startup_verification": {
+              "type": "string",
+              "description": "Evidence that startup succeeded before handoff (e.g. warmup steps completed, no NaN/OOM, GPU/CPU active, output/checkpoint directory writable)."
+            },
+            "check_command": {
+              "type": "string",
+              "description": "Exact shell command the coordinator should run at estimated_finish_at to inspect completion status and recent logs."
+            },
+            "post_completion_acceptance": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Concrete checks to run once the experiment finishes to confirm final acceptance criteria."
+            }
+          }
+        }
+      ]
+    },
+    "next_action": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Recommended next check or action for the coordinator (e.g. when and how to re-check an experiment, or how to unblock if blocked); null if fully completed."
+    }
+  }
+}

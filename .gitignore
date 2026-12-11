@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.tmp.*
+
+# Local symlinks or untracked skills not yet published
+superpowers
+paper-analysis-reporting/
