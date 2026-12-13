@@ -2,7 +2,7 @@
 """Codex CLI subagent runner for Antigravity (`codex-subagent` skill).
 
 Runs `codex exec` or `codex exec resume` in YOLO mode with:
-- Default model: `gpt-6.2-sol`
+- Default model: `gpt-6.3-astra`
 - Default reasoning effort: `ultra` (`model_reasoning_effort="ultra"`)
 - `/bin/zsh` invocation so `~/.zshenv` shell functions (e.g. local proxy settings)
   are inherited automatically
@@ -27,18 +27,33 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = SKILL_ROOT / "schemas" / "handoff_result.schema.json"
 DETACHED_LAUNCHER_PATH = SKILL_ROOT / "scripts" / "launch_detached.py"
 
-DEFAULT_MODEL = "gpt-6.2-sol"
+DEFAULT_MODEL = "gpt-6.3-astra"
 DEFAULT_REASONING_EFFORT = "ultra"
 
+RESEARCH_VELOCITY_POSTURE = """## Default Engineering Posture: Research & Experiment Velocity First
 
-def build_subagent_prompt(spec_markdown: str, workdir: Path, output_dir: Path) -> str:
+- **Experimental Project Context**: Treat this as a research / experimental codebase unless the task specification explicitly states otherwise. Your top priority is **achieving the concrete goal and passing the acceptance criteria as fast and directly as possible**.
+- **Avoid Over-Engineering & Excessive Defensive Coding**:
+  - Choose the shortest, simplest implementation that works cleanly. Do **not** introduce speculative abstractions, generic frameworks, config layers, or extra indirection not required by the goal.
+  - Do **not** add excessive defensive programming (redundant validation for trusted internal inputs, broad `try/except` wrappers, silent fallbacks, or legacy compatibility shims). Let unexpected errors fail fast and visibly.
+  - Keep exploration focused—read only the files needed to execute accurately, make minimal direct changes, verify the acceptance criteria, and deliver immediately.
+"""
+
+
+def build_subagent_prompt(
+    spec_markdown: str,
+    workdir: Path,
+    output_dir: Path,
+    strict_engineering: bool = False,
+) -> str:
     now_str = datetime.now().astimezone().isoformat(timespec="seconds")
     default_exp_root = output_dir / "detached_runs"
+    posture_block = "" if strict_engineering else f"\n{RESEARCH_VELOCITY_POSTURE}"
     return f"""You are operating as an autonomous Codex coding & experiment subagent delegated by a parent coordinator agent.
 
 Current local timestamp: {now_str}
 Target working directory: {workdir}
-
+{posture_block}
 ## Execution Protocol
 
 1. **Concrete Delivery & Verification (`outcome = "completed"`)**:
@@ -155,7 +170,12 @@ def run_codex(args: argparse.Namespace) -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     spec_text = spec_file.read_text(encoding="utf-8")
-    full_prompt = build_subagent_prompt(spec_text, workdir=workdir, output_dir=output_dir)
+    full_prompt = build_subagent_prompt(
+        spec_text,
+        workdir=workdir,
+        output_dir=output_dir,
+        strict_engineering=args.strict_engineering,
+    )
 
     prompt_record_path = output_dir / "dispatched_prompt.md"
     events_log_path = output_dir / "codex_events.jsonl"
@@ -333,13 +353,18 @@ def add_shared_options(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--reasoning-effort",
         default=DEFAULT_REASONING_EFFORT,
-        choices=["low", "medium", "high", "xhigh", "max", "ultra"],
+        choices=["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
         help=f"Model reasoning effort level (default: {DEFAULT_REASONING_EFFORT})",
     )
     p.add_argument(
         "--no-yolo",
         action="store_true",
         help="Disable --dangerously-bypass-approvals-and-sandbox",
+    )
+    p.add_argument(
+        "--strict-engineering",
+        action="store_true",
+        help="Disable the default research/experiment speed-first posture for production hardening tasks",
     )
     p.add_argument(
         "--image",
