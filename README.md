@@ -8,7 +8,7 @@ Reusable skills for AI coding agents (Google Antigravity, Codex CLI, Claude Code
 
 Delegates concrete coding, debugging, refactoring, or experiment tasks—with explicit goals and verifiable acceptance criteria—to **OpenAI Codex CLI** (`codex exec` / `codex exec resume`) operating as an isolated subagent.
 
-- **Default Runtime**: YOLO mode (`--dangerously-bypass-approvals-and-sandbox`), `gpt-6.3-astra` with `model_reasoning_effort="ultra"`, research/experiment speed-first prompt posture (minimal direct changes, no over-engineering or excessive defensive boilerplate), invoked through `/bin/zsh` so `.zshenv` proxy wrappers load automatically.
+- **Default Runtime**: YOLO mode (`--dangerously-bypass-approvals-and-sandbox`), `gpt-6.3-astra` with `model_reasoning_effort="low"`, research/experiment speed-first prompt posture (minimal direct changes, no over-engineering or excessive defensive boilerplate), invoked through `/bin/zsh` so `.zshenv` proxy wrappers load automatically.
 - **Structured Handoff Contract**: Enforces [`handoff_result.schema.json`](./codex-subagent/schemas/handoff_result.schema.json) via `--output-schema`, returning modified files, key metrics, `codex_session_id`, and command-level evidence for every acceptance criterion.
 - **Detached Long-Running Experiment Handoff**: Uses [`launch_detached.py`](./codex-subagent/scripts/launch_detached.py) (`start_new_session=True`) to launch multi-hour training/benchmark jobs without hanging or dying on CLI teardown, verify warmup health, record heartbeat/exit codes in `manifest.json`, estimate completion time (ETA), and hand back immediately for scheduled zero-token status checks.
 

@@ -3,7 +3,7 @@ name: codex-subagent
 description: >-
   Delegates concrete coding, debugging, refactoring, or experiment tasks with explicit
   goals and acceptance criteria to OpenAI Codex CLI as an autonomous subagent (defaulting
-  to YOLO mode and GPT-6.3-Astra at ultra reasoning). Returns verified results directly,
+  to YOLO mode and GPT-6.3-Astra at low reasoning). Returns verified results directly,
   or—for long-running experiments—validates startup, detaches the job cleanly without
   blocking, estimates completion time (ETA), and pairs with scheduled re-checks. Use when
   the user asks to dispatch work to Codex / a coding subagent, run autonomous implementation
@@ -19,7 +19,7 @@ Use Codex CLI (`codex exec` / `codex exec resume`) as an autonomous coding and e
 `scripts/codex_runner.py` enforces these defaults automatically unless the user asks otherwise:
 - **CLI**: `codex exec` (via `/bin/zsh` so `~/.zshenv` proxy functions are inherited automatically)
 - **Model**: `gpt-6.3-astra` (`-m gpt-6.3-astra`)
-- **Reasoning Mode**: `ultra` (`-c 'model_reasoning_effort="ultra"'`; override with `--reasoning-effort persistent|max|xhigh|high` only if requested)
+- **Reasoning Mode**: `low` (`-c 'model_reasoning_effort="low"'`; override with `--reasoning-effort medium|high|xhigh|max|ultra|persistent` only if requested)
 - **Execution Policy**: YOLO mode (`--dangerously-bypass-approvals-and-sandbox` + `--skip-git-repo-check`)
 - **Engineering Posture**: Research & experiment speed-first prompt injected by default (prioritizes shortest direct path to goal, forbids speculative abstractions and excessive defensive boilerplate; pass `--strict-engineering` only if production hardening is explicitly requested)
 - **Output Contract**: Enforced via `--output-schema` ([handoff_result.schema.json](./schemas/handoff_result.schema.json))
@@ -41,7 +41,7 @@ Run Codex inside an isolated Antigravity subagent so verbose CLI execution and r
 
 1. **Define `codex-worker` once per conversation** via `define_subagent`:
    - `Name`: `"codex-worker"`
-   - `Description`: `"Executes a concrete task spec via Codex CLI (gpt-6.3-astra ultra YOLO) and returns the structured handoff JSON."`
+   - `Description`: `"Executes a concrete task spec via Codex CLI (gpt-6.3-astra low YOLO) and returns the structured handoff JSON."`
    - `EnableWriteTools`: `true`
    - `EnableMCPTools`: `false`
    - `EnableSubagentTools`: `false`
@@ -99,7 +99,7 @@ When the `schedule` timer fires (or when the user asks to check the experiment):
 ## Script Reference
 
 - **Run / Resume Codex Subagent**: [scripts/codex_runner.py](./scripts/codex_runner.py)
-  - `run --workdir <DIR> --spec-file <MD> --output-dir <DIR> [--model gpt-6.3-astra] [--reasoning-effort ultra] [--strict-engineering]`
+  - `run --workdir <DIR> --spec-file <MD> --output-dir <DIR> [--model gpt-6.3-astra] [--reasoning-effort low] [--strict-engineering]`
   - `resume --session-id <UUID> --workdir <DIR> --spec-file <MD> --output-dir <DIR>`
 - **Detached Experiment Supervisor**: [scripts/launch_detached.py](./scripts/launch_detached.py)
   - `start --run-dir <DIR> --name <NAME> --cwd <DIR> [--warmup-seconds 15] -- <CMD...>`

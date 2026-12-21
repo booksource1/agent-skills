@@ -3,7 +3,7 @@
 
 Runs `codex exec` or `codex exec resume` in YOLO mode with:
 - Default model: `gpt-6.3-astra`
-- Default reasoning effort: `ultra` (`model_reasoning_effort="ultra"`)
+- Default reasoning effort: `low` (`model_reasoning_effort="low"`)
 - `/bin/zsh` invocation so `~/.zshenv` shell functions (e.g. local proxy settings)
   are inherited automatically
 - Strict JSON output schema (`schemas/handoff_result.schema.json`) covering both
@@ -28,7 +28,7 @@ SCHEMA_PATH = SKILL_ROOT / "schemas" / "handoff_result.schema.json"
 DETACHED_LAUNCHER_PATH = SKILL_ROOT / "scripts" / "launch_detached.py"
 
 DEFAULT_MODEL = "gpt-6.3-astra"
-DEFAULT_REASONING_EFFORT = "ultra"
+DEFAULT_REASONING_EFFORT = "low"
 
 RESEARCH_VELOCITY_POSTURE = """## Default Engineering Posture: Research & Experiment Velocity First
 
