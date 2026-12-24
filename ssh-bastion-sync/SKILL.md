@@ -128,6 +128,40 @@ ssh <remote>-proxy '
 
 For gated or private Hugging Face assets, provide `HF_TOKEN` in the remote command environment so authentication succeeds without saving the token to disk.
 
+### Option C: Large Hugging Face Files — Auth via Proxy, Direct CDN Chunked Range Download
+
+For multi-GB models, checkpoints, or datasets, separate the **control plane** (auth/redirect) from the **data plane** (bulk bytes):
+
+- `huggingface.co/.../resolve/...` returns a `302` redirect (~1 KB) to a temporary **signed CDN URL** (e.g., `*.cdn.hf.co`, typically valid ~1 hour). That URL already carries authorization parameters and does **not** need `HF_TOKEN`.
+- On many restricted servers, the main `huggingface.co` domain is blocked while the CDN domain (or public S3/object storage hosts) **is directly reachable**.
+- Using fixed-size `HTTP Range` chunks (e.g., 16 MiB) avoids `hf_xet` discarding multi-GB buffers on transient SSL handshake timeouts and enables true byte-level resume.
+
+**Machine-independent workflow (probe first, fall back cleanly):**
+
+1. **Fetch only the signed redirect through the reverse proxy** (`allow_redirects=False` / no `-L`, so `HF_TOKEN` is never sent to the CDN):
+
+   ```bash
+   ssh <remote>-proxy '
+     LOC=$(curl -sI --http1.1 -x "http://127.0.0.1:<PROXY_PORT>" \
+       -H "Authorization: Bearer ${HF_TOKEN}" \
+       "https://huggingface.co/<owner>/<repo>/resolve/main/<path>" \
+       | awk -F": " "tolower(\$1)==\"location\" {gsub(/\r/,\"\",\$2); print \$2}")
+     curl -s -o /dev/null -r 0-1048575 --max-time 10 \
+       -w "direct_code=%{http_code} speed=%{speed_download} B/s\n" "$LOC"
+   '
+   ```
+
+   *(Skip the proxy entirely if probing a public S3/CDN asset directly.)*
+
+2. **Route bulk downloads based on the probe result**:
+   - **`direct_code=206` with good throughput**: Run 8–16 concurrent workers directly from the remote host against the signed URL with `Range: bytes=<start>-<end>` (no proxy). This bypasses local proxy/VPN bandwidth limits completely.
+   - **Timeout, connection failure, or `403`**: The server has no direct CDN egress or the signed URL is IP-bound to the proxy egress; run the same chunked `Range` workers through `http://127.0.0.1:<PROXY_PORT>` (or retry periodically via proxy as fallback).
+
+3. **Write in place and verify**:
+   - Preallocate `<dst>.pdl`, write each verified chunk with `os.pwrite(fd, buf, start)`, and record finished chunk indices in `<dst>.chunks.json` (resumable across disconnects with zero concatenation copy).
+   - If a chunk returns `401`/`403` (signed URL expired), re-request the `302` redirect through the reverse proxy and keep going. Keep the `<remote>-proxy` SSH tunnel open while refreshing redirects.
+   - Verify the full-file SHA256 (against a published checksum list when available) before atomically renaming `<dst>.pdl` to `<dst>`.
+
 ---
 
 ## Troubleshooting
@@ -135,4 +169,6 @@ For gated or private Hugging Face assets, provide `HF_TOKEN` in the remote comma
 - **Remote `ssh-add -l` fails (`Could not open a connection to your authentication agent`)**: Load the key locally first (`ssh-add ~/.ssh/<LOCAL_KEY>`) and confirm `ForwardAgent yes` is set.
 - **Reverse port forwarding fails (`Warning: remote port forwarding failed`)**: Another session is already binding `<PROXY_PORT>` on the remote host; either reuse the existing tunnel or pick a different remote port (`-R <ALT_PORT>:127.0.0.1:<LOCAL_PROXY_PORT>`).
 - **Commands inside `ssh ... <<EOF` exit early**: Nested `ssh` commands read from stdin by default; always add `-n` (or `< /dev/null`) to nested `ssh` calls.
-- **Slow transfers on HTTPS tunnel**: Reverse-proxied HTTPS traffic is bounded by the local-to-remote SSH bandwidth. Prefer SSH (`git@github.com` / `git@hf.co`) when port 22 is directly reachable from the remote host, as bulk data then bypasses the local machine completely.
+- **Slow transfers on HTTPS tunnel**: Reverse-proxied HTTPS traffic is bounded by the local-to-remote SSH bandwidth. Prefer SSH (`git@github.com` / `git@hf.co`) when port 22 is directly reachable, or probe direct CDN / S3 `HTTP Range` downloads (Step 3, Option C) so bulk bytes bypass the local machine completely.
+- **`hf_xet` discards multi-GB progress on SSL timeout**: On unstable proxy links, `hf_xet` may drop an incomplete large file after repeated handshake/token timeouts. Set `HF_HUB_DISABLE_XET=1` or switch to fixed-chunk `HTTP Range` downloads with `.chunks.json` tracking and SHA256 verification (Step 3, Option C).
+- **Direct CDN probe fails or returns `403`**: Not all restricted hosts can reach `*.cdn.hf.co` directly, and some signed URLs enforce egress-IP matching. Fall back to chunked `HTTP Range` through `http://127.0.0.1:<PROXY_PORT>` rather than assuming direct CDN access works on every machine.
