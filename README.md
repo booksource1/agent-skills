@@ -12,6 +12,14 @@ Delegates concrete coding, debugging, refactoring, or experiment tasks—with ex
 - **Structured Handoff Contract**: Enforces [`handoff_result.schema.json`](./codex-subagent/schemas/handoff_result.schema.json) via `--output-schema`, returning modified files, key metrics, `codex_session_id`, and command-level evidence for every acceptance criterion.
 - **Detached Long-Running Experiment Handoff**: Uses [`launch_detached.py`](./codex-subagent/scripts/launch_detached.py) (`start_new_session=True`) to launch multi-hour training/benchmark jobs without hanging or dying on CLI teardown, verify warmup health, record heartbeat/exit codes in `manifest.json`, estimate completion time (ETA), and hand back immediately for scheduled zero-token status checks.
 
+### [`ssh-bastion-sync`](./ssh-bastion-sync/SKILL.md)
+
+Uses the local machine as an SSH bastion to stream-upload and stream-download projects, models, and datasets directly between a network-restricted remote server and GitHub or Hugging Face—with **zero local disk staging** and **no private keys written to the remote host**.
+
+- **SSH Agent Forwarding (`-A`)**: Forwards local SSH keys temporarily so the remote server can push/pull directly over `git@github.com` and `git@hf.co`.
+- **SSH Reverse Proxy Forwarding (`-R`)**: Exposes the local HTTP/SOCKS proxy on the remote host's loopback interface so `hf download` / `hf upload` / `datasets` / `curl` stream directly to and from remote disk.
+- **Private & Sanitized by Default**: Enforces private repositories by default and avoids persisting tokens or private keys on remote machines.
+
 ---
 
 ## Installation
